@@ -2,7 +2,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const PORT=Number(process.env.PORT||3000),ENTITY="messages",FIELDS=["channel","author","text"],SEED=[{"id":"m-1","channel":"general","author":"Relay Bot","text":"Welcome"}];
 const DIR=path.join(__dirname,'data'),FILE=path.join(DIR,ENTITY+'.json');
 
-const db=new Database(path.join(DIR,"app.sqlite"));db.pragma("journal_mode = WAL");
+fs.mkdirSync(DIR,{recursive:true});const db=new Database(path.join(DIR,"app.sqlite"));db.pragma("journal_mode = WAL");
 db.exec("CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS app_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP); INSERT OR IGNORE INTO schema_migrations(version) VALUES(1); INSERT OR IGNORE INTO app_meta(key,value) VALUES('seeded','0')");
 function load(){let rows=db.prepare("SELECT payload FROM records ORDER BY rowid DESC").all().map(x=>JSON.parse(x.payload));const seeded=db.prepare("SELECT value FROM app_meta WHERE key='seeded'").get();if(seeded.value==="0"){if(SEED.length)save(SEED);db.prepare("UPDATE app_meta SET value='1' WHERE key='seeded'").run();rows=db.prepare("SELECT payload FROM records ORDER BY rowid DESC").all().map(x=>JSON.parse(x.payload))}return rows}
 function save(rows){const tx=db.transaction(()=>{db.prepare("DELETE FROM records").run();const ins=db.prepare("INSERT INTO records(id,payload) VALUES(?,?)");for(const row of rows)ins.run(row.id,JSON.stringify(row))});tx()}
