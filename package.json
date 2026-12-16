@@ -2,6 +2,7 @@
   "name": "10-real-time-chat-app",
   "version": "1.0.0",
   "private": true,
+  "description": "Portfolio application with browser UI and Node.js REST API",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
