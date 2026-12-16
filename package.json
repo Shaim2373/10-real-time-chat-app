@@ -12,6 +12,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.18.0",
+    "better-sqlite3": "^11.8.1"
   }
 }
