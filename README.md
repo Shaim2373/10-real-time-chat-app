@@ -1,23 +1,17 @@
 # Relay Chat — Real-Time Chat Application
 
-A local-first chat interface plus a separately testable Node.js REST and WebSocket backend.
+A full-stack chat portfolio application with REST APIs and live WebSocket messaging.
 
-## Browser UI
-- Channel-based chat layout and message composer
-- Local message history and browser-local demo interactions
+## Features
+- Responsive chat and channel interface
+- Live room using WebSockets at `/ws`
+- Persisted messages and REST message CRUD/search
+- SQLite message storage
+- Register/login interface with bearer-token storage
+- Optional authentication for REST and WebSocket sessions
+- Message validation and visible connection/error states
 
-The browser UI currently stores messages in localStorage; it is **not yet connected to the WebSocket backend**.
-
-## Backend
-- REST message CRUD and search at `/api/messages`
-- WebSocket endpoint at `/ws` for live message delivery
-- SQLite message persistence
-- Optional bearer-token authentication for REST and WebSocket connections
-- Health endpoint at `/api/health`
-
-Auth endpoints: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`.
-
-## Run and test
+## Run locally
 Requirements: Node.js 20+ and npm.
 
 ```bash
@@ -26,9 +20,21 @@ npm test
 npm start
 ```
 
-Open http://localhost:3000. WebSocket clients connect to `ws://localhost:3000/ws`.
+Open http://localhost:3000. The WebSocket endpoint is `ws://localhost:3000/ws`.
 
-To require authentication, set a random `SESSION_SECRET` of at least 32 characters and `AUTH_REQUIRED=true`. Authenticated WebSocket clients must send an initial JSON packet: `{"type":"auth","token":"YOUR_TOKEN"}`.
+## API and WebSocket
+- `GET /api/health`
+- `GET /api/messages?q=keyword`
+- `GET /api/messages/:id`
+- `POST /api/messages`
+- `PATCH /api/messages/:id`
+- `DELETE /api/messages/:id`
+- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
+
+When authentication is enabled, a WebSocket client sends an initial JSON packet: `{"type":"auth","token":"YOUR_TOKEN"}`.
+
+## Authentication and storage
+Authentication is optional by default. To require authentication, set `AUTH_REQUIRED=true` and provide a random `SESSION_SECRET` of at least 32 characters.
 
 Bash:
 ```bash
@@ -42,10 +48,10 @@ $env:SESSION_SECRET="replace-with-a-random-secret-at-least-32-chars"
 npm start
 ```
 
-Credentials are stored in `data/users.json`; messages use SQLite in `data/app.sqlite`.
+Messages use SQLite in `data/app.sqlite`; account hashes are stored in `data/users.json`.
 
-## Limitations
-The browser UI is not yet wired to the REST/WebSocket backend. Auth is optional unless enabled. This is a portfolio prototype, not a hardened public chat service.
+## Scope
+This is a portfolio real-time messaging MVP, not a hardened public chat service. Add HTTPS/WSS, rate limiting, moderation, abuse controls and production monitoring before public deployment.
 
 ## Stack
 HTML · CSS · Vanilla JavaScript · Node.js · WebSocket (`ws`) · SQLite
