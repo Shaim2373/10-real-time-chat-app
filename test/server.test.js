@@ -87,3 +87,31 @@ test('homepage serves the connected application UI',async()=>{
  assert.match(html,/\/api\//);
  assert.match(html,/messages/);
 });
+
+test('WebSocket requires a valid token when AUTH_REQUIRED is enabled',()=>{
+ const {spawnSync}=require('node:child_process');
+ const script=`
+  process.env.AUTH_REQUIRED='true';
+  process.env.SESSION_SECRET='ci-only-session-secret-which-is-long-enough-123456';
+  const {app}=require('./server');
+  const WebSocket=require('ws');
+  const server=app.listen(0,async()=>{
+   const base='http://127.0.0.1:'+server.address().port;
+   try{
+    const email='ws-auth-'+Date.now()+'@example.test';
+    const registration=await fetch(base+'/api/auth/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password:'CI-test-password-2026'})});
+    if(registration.status!==201)throw new Error('Could not register WS test user');
+    const token=(await registration.json()).token;
+    const invalid=new WebSocket('ws://127.0.0.1:'+server.address().port+'/ws');
+    const invalidClosed=new Promise((resolve,reject)=>{invalid.on('open',()=>invalid.send(JSON.stringify({type:'auth',token:'bad'})));invalid.on('close',code=>code===1008?resolve():reject(new Error('Invalid token close code '+code)));invalid.on('error',reject)});
+    await invalidClosed;
+    const valid=new WebSocket('ws://127.0.0.1:'+server.address().port+'/ws');
+    const ready=new Promise((resolve,reject)=>{valid.on('open',()=>valid.send(JSON.stringify({type:'auth',token})));valid.on('message',raw=>{const packet=JSON.parse(raw.toString());if(packet.type==='ready')resolve();else if(packet.type==='error')reject(new Error(packet.error))});valid.on('error',reject)});
+    await ready;
+    valid.close();server.close(()=>process.exit(0));
+   }catch(error){console.error(error);server.close(()=>process.exit(1))}
+  });
+ `;
+ const result=spawnSync(process.execPath,['-e',script],{cwd:process.cwd(),encoding:'utf8',timeout:15000});
+ assert.equal(result.status,0,result.stderr||result.stdout||'WebSocket auth subprocess failed');
+});
