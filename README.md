@@ -1,36 +1,54 @@
-# Relay Chat
+# Relay Chat — Real-Time Chat Application
 
-Local-first real-time chat interface demo
+A local-first chat interface plus a separately testable Node.js REST and WebSocket backend.
 
-A responsive chat UI with multiple channels, message composer, timestamps and local message persistence. This is a browser-local demo, not a networked multi-user service.
+## Browser UI
+- Channel-based chat layout and message composer
+- Local message history and browser-local demo interactions
 
-## Features
-- Responsive single-page interface
-- Create and delete records
-- Search/filter records
-- Persistent browser storage using localStorage
-- Resettable sample data
-- Accessible labels and live status feedback
+The browser UI currently stores messages in localStorage; it is **not yet connected to the WebSocket backend**.
 
-## Run locally
-No build step or dependencies are required.
+## Backend
+- REST message CRUD and search at `/api/messages`
+- WebSocket endpoint at `/ws` for live message delivery
+- SQLite message persistence
+- Optional bearer-token authentication for REST and WebSocket connections
+- Health endpoint at `/api/health`
 
-1. Clone this repository.
-2. Open `index.html` in a modern browser.
+Auth endpoints: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`.
 
-For local development, you can also run a static server:
+## Run and test
+Requirements: Node.js 20+ and npm.
 
 ```bash
-python -m http.server 8000
+npm install
+npm test
+npm start
 ```
 
-Then visit http://localhost:8000.
+Open http://localhost:3000. WebSocket clients connect to `ws://localhost:3000/ws`.
 
-## Scope and limitations
-This is a functional browser-side MVP. It does not include a hosted backend, multi-user synchronization, authentication, or payment processing. Sample data is fictional and stored only in the current browser.
+To require authentication, set a random `SESSION_SECRET` of at least 32 characters and `AUTH_REQUIRED=true`. Authenticated WebSocket clients must send an initial JSON packet: `{"type":"auth","token":"YOUR_TOKEN"}`.
 
-## Tech
-HTML5 · CSS3 · Vanilla JavaScript
+Bash:
+```bash
+AUTH_REQUIRED=true SESSION_SECRET="replace-with-a-random-secret-at-least-32-chars" npm start
+```
+
+PowerShell:
+```powershell
+$env:AUTH_REQUIRED="true"
+$env:SESSION_SECRET="replace-with-a-random-secret-at-least-32-chars"
+npm start
+```
+
+Credentials are stored in `data/users.json`; messages use SQLite in `data/app.sqlite`.
+
+## Limitations
+The browser UI is not yet wired to the REST/WebSocket backend. Auth is optional unless enabled. This is a portfolio prototype, not a hardened public chat service.
+
+## Stack
+HTML · CSS · Vanilla JavaScript · Node.js · WebSocket (`ws`) · SQLite
 
 ## License
 MIT
