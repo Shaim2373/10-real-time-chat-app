@@ -8,3 +8,24 @@ test('invalid records are rejected',()=>{assert.match(validate({}),/Missing fiel
 test('REST API creates, reads and deletes a record',async()=>{const created=await fetch(base+'/api/'+resource,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(sample)});assert.equal(created.status,201);const body=await created.json();assert.ok(body.data.id);const read=await fetch(base+'/api/'+resource+'/'+body.data.id);assert.equal(read.status,200);assert.equal((await read.json()).data.id,body.data.id);const removed=await fetch(base+'/api/'+resource+'/'+body.data.id,{method:'DELETE'});assert.equal(removed.status,200)});
 
 test('WebSocket delivers live chat messages',{timeout:10000},async()=>{const WebSocket=require('ws');socket=new WebSocket('ws://127.0.0.1:'+server.address().port+'/ws');const queued=[],waiters=[];socket.on('message',raw=>{const packet=JSON.parse(raw.toString()),waiter=waiters.shift();if(waiter)waiter(packet);else queued.push(packet)});const nextMessage=()=>queued.length?Promise.resolve(queued.shift()):new Promise(resolve=>waiters.push(resolve));const ready=nextMessage();await new Promise((resolve,reject)=>{socket.once('open',resolve);socket.once('error',reject)});const first=await ready;assert.equal(first.type,'ready');const received=nextMessage();socket.send(JSON.stringify({type:'message',channel:'general',author:'CI Test',text:'websocket integration check'}));const packet=await received;assert.equal(packet.type,'message');assert.equal(packet.data.text,'websocket integration check');socket.close()});
+
+test('REST API supports update, search, invalid JSON and missing records',async()=>{
+ const created=await fetch(base+'/api/'+resource,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(sample)});
+ assert.equal(created.status,201);const item=(await created.json()).data;
+ const field=Object.keys(sample)[0],updatedValue='updated-'+Date.now();
+ const changed=await fetch(base+'/api/'+resource+'/'+item.id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({[field]:updatedValue})});
+ assert.equal(changed.status,200);assert.equal((await changed.json()).data[field],updatedValue);
+ const searched=await fetch(base+'/api/'+resource+'?q='+encodeURIComponent(updatedValue));
+ assert.equal(searched.status,200);assert.ok((await searched.json()).count>=1);
+ const invalid=await fetch(base+'/api/'+resource,{method:'POST',headers:{'content-type':'application/json'},body:'{'});
+ assert.equal(invalid.status,400);
+ const missing=await fetch(base+'/api/'+resource+'/missing-record-id');
+ assert.equal(missing.status,404);
+ await fetch(base+'/api/'+resource+'/'+item.id,{method:'DELETE'});
+});
+test('authentication rejects malformed tokens and invalid email registration',async()=>{
+ const me=await fetch(base+'/api/auth/me',{headers:{authorization:'Bearer malformed.token'}});
+ assert.equal(me.status,401);
+ const registration=await fetch(base+'/api/auth/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'not-an-email',password:'long-enough-password'})});
+ assert.equal(registration.status,400);
+});
