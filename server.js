@@ -1,8 +1,12 @@
-const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),Database=require('better-sqlite3');
 const PORT=Number(process.env.PORT||3000),ENTITY="messages",FIELDS=["channel","author","text"],SEED=[{"id":"m-1","channel":"general","author":"Relay Bot","text":"Welcome"}];
 const DIR=path.join(__dirname,'data'),FILE=path.join(DIR,ENTITY+'.json');
-function load(){fs.mkdirSync(DIR,{recursive:true});if(!fs.existsSync(FILE))fs.writeFileSync(FILE,JSON.stringify(SEED,null,2));return JSON.parse(fs.readFileSync(FILE,'utf8'))}
-function save(rows){fs.mkdirSync(DIR,{recursive:true});const tmp=FILE+'.tmp';fs.writeFileSync(tmp,JSON.stringify(rows,null,2));fs.renameSync(tmp,FILE)}
+
+const db=new Database(path.join(DIR,"app.sqlite"));db.pragma("journal_mode = WAL");
+db.exec("CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS app_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP); INSERT OR IGNORE INTO schema_migrations(version) VALUES(1); INSERT OR IGNORE INTO app_meta(key,value) VALUES('seeded','0')");
+function load(){let rows=db.prepare("SELECT payload FROM records ORDER BY rowid DESC").all().map(x=>JSON.parse(x.payload));const seeded=db.prepare("SELECT value FROM app_meta WHERE key='seeded'").get();if(seeded.value==="0"){if(SEED.length)save(SEED);db.prepare("UPDATE app_meta SET value='1' WHERE key='seeded'").run();rows=db.prepare("SELECT payload FROM records ORDER BY rowid DESC").all().map(x=>JSON.parse(x.payload))}return rows}
+function save(rows){const tx=db.transaction(()=>{db.prepare("DELETE FROM records").run();const ins=db.prepare("INSERT INTO records(id,payload) VALUES(?,?)");for(const row of rows)ins.run(row.id,JSON.stringify(row))});tx()}
+
 const AUTH_REQUIRED=process.env.AUTH_REQUIRED==="true", USERS=path.join(DIR,"users.json"), SECRET=process.env.SESSION_SECRET||"development-only-change-me";
 function users(){fs.mkdirSync(DIR,{recursive:true});if(!fs.existsSync(USERS))fs.writeFileSync(USERS,"[]");return JSON.parse(fs.readFileSync(USERS,"utf8"))}
 function token(user){const payload=Buffer.from(JSON.stringify({sub:user.id,email:user.email,exp:Date.now()+86400000})).toString("base64url");return payload+"."+crypto.createHmac("sha256",SECRET).update(payload).digest("base64url")}
